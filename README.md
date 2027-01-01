@@ -1,49 +1,110 @@
-### A docker container with the release version of GNU Radio (3.10 right now) in Ubuntu 22.04 (plus 3.9 and 3.8 versions in Ubuntu 20.04, and a 3.7 version in Ubuntu 18.04)
+# Docker containers for GNU Radio
+
+Docker environments for developing and testing GNU Radio flowgraphs and Out-of-Tree (OOT) modules with GUI (GNU Radio Companion / Qt), audio, and optional USB SDR access.
+
+| Directory | GNU Radio | Base OS | Status | Compose service |
+| --- | --- | --- | --- | --- |
+| `gnuradio-releases/` | **3.10** (PPA) | Ubuntu 24.04 LTS | Recommended | `gr-releases` |
+| `gnuradio-releases-39/` | 3.9 (PPA) | Ubuntu 22.04 LTS | Compatibility | `gr-39` |
+| `gnuradio-releases-38/` | 3.8 (PPA) | Ubuntu 20.04 | Legacy (OS EOL) | `gr-38` |
+| `gnuradio-releases-37/` | 3.7 (PPA, Python 2.7) | Ubuntu 18.04 | Legacy (OS EOL) | `gr-37` |
 
 ![Screenshot of three GNU Radios](https://iie.fing.edu.uy/~flarroca/todos_gnuradio.png)
 
-I have originally prepared these Dockerfiles to be able to migrate my OOT modules to 3.8 and not mess the 3.7 installation of my host PC. The resulting container has the GUI available (so you may use the gnuradio companion and QT widgets) as well as audio. Several packages needed to compile OOTs are also installed and configured. 
+I originally prepared these Dockerfiles to migrate my OOT modules without disturbing the GNU Radio installation on my host PC. Packages commonly needed to compile OOT modules are preinstalled.
 
-If you want the release version of GNU Radio (currently 3.10): 
+## Prerequisites
 
-1. Install docker by following [Docker's installation guide](https://docs.docker.com/get-docker/) (though I've tested this on Ubuntu only, so for convenience a direct link to the corresponding [guide for Ubuntu](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository)). 
-1. Clone this repo: `git clone https://github.com/git-artes/docker-gnuradio.git`
-1. Enter the `docker-gnuradio/gnuradio-releases` folder and execute `docker build -t ubuntu:gnuradio-releases .` (this step is necessary only once, or every time you modify *Dockerfile*) 
-1. Run the container: `docker run --net=host --env="DISPLAY" --volume="$HOME/.Xauthority:/root/.Xauthority:rw" --device /dev/snd -v persistent:/home/gnuradio/persistent --device /dev/dri -v /dev/bus/usb/:/dev/bus/usb/ --privileged --group-add=audio -it ubuntu:gnuradio-releases bash`
+Install Docker Engine and Compose using [Docker's installation guide](https://docs.docker.com/get-docker/) (for Ubuntu, see the [Ubuntu instructions](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository)).
 
-You will then be in a comand line logged as user *gnuradio* who is a sudoer (password: *gnuradio*). The folder *persistent* in its home directory will persist even after you exit the container. **Remember**: everything else is erased after you exit the container. This means for instance that if you compile and install an OOT you will have to do that again every time you run the container (unless for instance you compile in the *persistent* folder). You may modify Dockerfile to avoid this. 
+Clone this repository:
 
-The host's USB should be accessible from the docker too, meaning you should be able to use any SDR hardware you plug into the PC.
+```bash
+git clone https://github.com/vtmmm/docker-gnuradio.git
+cd docker-gnuradio
+```
 
-I've also made a couple of Dockers container for GNU Radio 3.9 and GNU Radio 3.8 (in Ubuntu 20.04), and GNU Radio 3.7 (in Ubuntu 18.04) to check on compatibility issues regarding my OOTs. In the first case, instead of the last two steps above you have to: 
+## Quick start (Docker Compose)
 
-If you want GNU Radio 3.9:
+Build and launch GNU Radio 3.10:
 
-1. Enter the `docker-gnuradio/gnuradio-releases-39` folder and execute `docker build -t ubuntu:gnuradio-releases-3.9 .` (again, this step is only necessary once)
-2. Run the container: `docker run --net=host --env="DISPLAY" --volume="$HOME/.Xauthority:/root/.Xauthority:rw" --privileged -v /dev/bus/usb/:/dev/bus/usb/ --device /dev/snd -v persistent-39:/home/gnuradio/persistent --group-add=audio -it ubuntu:gnuradio-releases-3.9 bash`. 
+```bash
+USER_UID=$(id -u) USER_GID=$(id -g) docker compose build gr-releases
+docker compose run --rm gr-releases
+```
 
-If you want GNU Radio 3.8:
+For older versions, select the matching profile or service:
 
-1. Enter the `docker-gnuradio/gnuradio-releases-38` folder and execute `docker build -t ubuntu:gnuradio-releases-3.8 .` (again, this step is only necessary once)
-2. Run the container: `docker run --net=host --env="DISPLAY" --volume="$HOME/.Xauthority:/root/.Xauthority:rw" --privileged -v /dev/bus/usb/:/dev/bus/usb/ --device /dev/snd -v persistent-38:/home/gnuradio/persistent --group-add=audio -it ubuntu:gnuradio-releases-3.8 bash`. 
+```bash
+docker compose --profile gr39 run --rm --build gr-39
+docker compose --profile gr38 run --rm --build gr-38
+docker compose --profile gr37 run --rm --build gr-37
+```
 
-If you want GNU Radio 3.7:
+Passing `USER_UID`/`USER_GID` matches the container's `gnuradio` user to your host user so bind-mounted files keep the right ownership (it defaults to `1000:1000`).
 
-1. Enter the `docker-gnuradio/gnuradio-releases-37` folder and execute `docker build -t ubuntu:gnuradio-releases-3.7 .` (again, this step is only necessary once)
-2. Run the container: `docker run --net=host --env="DISPLAY" --volume="$HOME/.Xauthority:/root/.Xauthority:rw" --privileged -v /dev/bus/usb/:/dev/bus/usb/ --device /dev/snd -v persistent-37:/home/gnuradio/persistent --group-add=audio -it ubuntu:gnuradio-releases-3.7 bash`. 
+## Manual `docker build` / `docker run`
 
-In both cases you will end up with the same situation as before. However, they won't share the `persistent` folder, as I think it doesn't make sense.
+If you prefer plain `docker` commands without Compose:
 
-I'm a total newbie using Docker, so feel free to contact me with suggestions. Also, I've mostly tested the 3.8 and 3.7 versions.
+```bash
+docker build \
+  --build-arg USER_UID=$(id -u) \
+  --build-arg USER_GID=$(id -g) \
+  -t gnuradio-docker:3.10 \
+  gnuradio-releases
 
-**Known problems:**
-- When you `sudo` it may output `sudo: setrlimit(RLIMIT_CORE): Operation not permitted`. You may ignore this. 
-- I've ran into problems with unfound packages during the `apt-get install` part after updating some containers. A quick and dirty solution is to purge all containers through `docker system prune -a` (**warning**: you'll eliminate all your previous containers).
+docker run --rm -it \
+  --net=host \
+  --env="DISPLAY" \
+  -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
+  -v "$HOME/.Xauthority:/home/gnuradio/.Xauthority:ro" \
+  --device /dev/snd \
+  --group-add=audio \
+  -v persistent:/home/gnuradio/persistent \
+  gnuradio-docker:3.10
+```
+
+Replace `gnuradio-releases`, `gnuradio-docker:3.10`, and `persistent` with the corresponding directory, tag, and volume name (`persistent-39`, `persistent-38`, `persistent-37`) for the other versions so each keeps its own persistent storage.
+
+## Persisting OOT module installs
+
+You are dropped into a shell as user `gnuradio` (with passwordless `sudo`). Only `/home/gnuradio/persistent` survives after the container exits.
+
+Each image pre-configures `$OOT_PREFIX` (`/home/gnuradio/persistent/local`) in `CMAKE_PREFIX_PATH`, `PYTHONPATH`, `LD_LIBRARY_PATH`, `PKG_CONFIG_PATH`, `GRC_BLOCKS_PATH`, and `PATH`. To keep an OOT module installed across container restarts, clone it inside `~/persistent` and pass the prefix to CMake:
+
+```bash
+cd ~/persistent/gr-myoot
+mkdir -p build && cd build
+cmake -DCMAKE_INSTALL_PREFIX="$OOT_PREFIX" ..
+make -j"$(nproc)"
+make install
+```
+
+## GUI, audio, and USB SDR hardware
+
+* **X11 / Wayland:** The commands above mount `/tmp/.X11-unix` and `$HOME/.Xauthority` into `/home/gnuradio/.Xauthority`. If X11 still rejects connections, run `xhost +local:docker` on the host before starting the container.
+* **PulseAudio / PipeWire:** Raw ALSA (`--device /dev/snd`) can conflict with desktop audio servers. In [compose.yaml](compose.yaml), uncomment the `PULSE_SERVER` env var and pulse socket volume mount to route audio through PulseAudio/PipeWire-Pulse.
+* **USB SDR devices (without `--privileged`):** Instead of disabling container isolation with `--privileged`, mount `/dev/bus/usb` and allow USB character device major `189`:
+
+  ```bash
+  docker run ... \
+    -v /dev/bus/usb:/dev/bus/usb \
+    --device-cgroup-rule='c 189:* rmw' \
+    ...
+  ```
+
+  (Equivalent commented lines are included in [compose.yaml](compose.yaml), along with `/dev/dri` for GPU acceleration.)
+
+## Troubleshooting
+
+* **`sudo: setrlimit(RLIMIT_CORE): Operation not permitted`** — harmless inside unprivileged Docker containers; safe to ignore.
+* **Missing/404 packages during rebuild after upstream updates** — rebuild without stale Docker layer cache using `docker build --no-cache` (or `docker compose build --no-cache`). There is no need to run `docker system prune -a`.
+
+---
 
 IIE Instituto de Ingeniería Eléctrica  
 Facultad de Ingeniería  
 Universidad de la República  
 Montevideo, Uruguay  
-http://iie.fing.edu.uy/investigacion/grupos/artes/  
- 
-
+http://iie.fing.edu.uy/investigacion/grupos/artes/

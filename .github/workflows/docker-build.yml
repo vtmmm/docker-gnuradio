@@ -1,0 +1,57 @@
+name: Build and smoke-test Docker images
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gnuradio-releases (3.10)
+            context: gnuradio-releases
+            tag: gnuradio-docker:3.10
+            python: python3
+          - name: gnuradio-releases-39 (3.9)
+            context: gnuradio-releases-39
+            tag: gnuradio-docker:3.9
+            python: python3
+          - name: gnuradio-releases-38 (3.8, legacy)
+            context: gnuradio-releases-38
+            tag: gnuradio-docker:3.8
+            python: python3
+          - name: gnuradio-releases-37 (3.7, legacy)
+            context: gnuradio-releases-37
+            tag: gnuradio-docker:3.7
+            python: python2
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          tags: ${{ matrix.tag }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=${{ matrix.context }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.context }}
+
+      - name: Smoke test ${{ matrix.name }}
+        run: |
+          docker run --rm "${{ matrix.tag }}" bash -lc '
+            set -euo pipefail
+            gnuradio-config-info --version
+            ${{ matrix.python }} -c "from gnuradio import gr; print(\"gr.version() =\", gr.version())"
+            ${{ matrix.python }} -c "import gi; gi.require_version(\"Gtk\", \"3.0\"); from gi.repository import Gtk"
+            cmake --version | head -n 1
+            test -w "$OOT_PREFIX"
+          '

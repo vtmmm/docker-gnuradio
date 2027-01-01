@@ -1,0 +1,86 @@
+x-gnuradio-common: &gnuradio-common
+  stdin_open: true
+  tty: true
+  network_mode: host
+  environment:
+    DISPLAY: ${DISPLAY:-:0}
+    # Uncomment for PulseAudio/PipeWire-Pulse audio forwarding:
+    # PULSE_SERVER: unix:/run/user/${USER_UID:-1000}/pulse/native
+  volumes:
+    - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    - ${HOME}/.Xauthority:/home/gnuradio/.Xauthority:ro
+    # Uncomment for PulseAudio/PipeWire-Pulse audio forwarding:
+    # - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse/native:/run/user/${USER_UID:-1000}/pulse/native
+    # Uncomment for USB SDR hardware (avoids --privileged):
+    # - /dev/bus/usb:/dev/bus/usb
+  devices:
+    - /dev/snd:/dev/snd
+    # Uncomment for GPU acceleration in Qt/GL widgets:
+    # - /dev/dri:/dev/dri
+  # Uncomment with /dev/bus/usb above for non-privileged USB SDR access:
+  # device_cgroup_rules:
+  #   - "c 189:* rmw"
+  group_add:
+    - audio
+
+services:
+  gr-releases:
+    <<: *gnuradio-common
+    build:
+      context: ./gnuradio-releases
+      args:
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-1000}
+    image: gnuradio-docker:3.10
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/home/gnuradio/.Xauthority:ro
+      - persistent:/home/gnuradio/persistent
+
+  gr-39:
+    <<: *gnuradio-common
+    profiles: ["legacy", "gr39"]
+    build:
+      context: ./gnuradio-releases-39
+      args:
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-1000}
+    image: gnuradio-docker:3.9
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/home/gnuradio/.Xauthority:ro
+      - persistent-39:/home/gnuradio/persistent
+
+  gr-38:
+    <<: *gnuradio-common
+    profiles: ["legacy", "gr38"]
+    build:
+      context: ./gnuradio-releases-38
+      args:
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-1000}
+    image: gnuradio-docker:3.8
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/home/gnuradio/.Xauthority:ro
+      - persistent-38:/home/gnuradio/persistent
+
+  gr-37:
+    <<: *gnuradio-common
+    profiles: ["legacy", "gr37"]
+    build:
+      context: ./gnuradio-releases-37
+      args:
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-1000}
+    image: gnuradio-docker:3.7
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/home/gnuradio/.Xauthority:ro
+      - persistent-37:/home/gnuradio/persistent
+
+volumes:
+  persistent:
+  persistent-39:
+  persistent-38:
+  persistent-37:
